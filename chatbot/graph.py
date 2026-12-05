@@ -68,6 +68,16 @@ from chatbot.tools import (
 
 warnings.filterwarnings('ignore', category=LangChainBetaWarning)
 
+WEEKDAYS = {
+    'Monday': 'Montag',
+    'Tuesday': 'Dienstag',
+    'Wednesday': 'Mittwoch',
+    'Thursday': 'Donnerstag',
+    'Friday': 'Freitag',
+    'Saturday': 'Samstag',
+    'Sunday': 'Sonntag'
+}
+
 load_dotenv()
 USERDB = os.getenv('USERDB')
 HOST = os.getenv('HOST')
@@ -96,6 +106,8 @@ db = Chroma(
 '''
 
 # serve vllm as followed: python -m vllm.entrypoints.openai.api_server --model nvidia/Qwen3.8-27B-NVFP4 --max-model-len 262144 --port 8000 --reasoning-parser qwen3 --enable-auto-tool-choice --tool-call-parser qwen3_coder --tensor-parallel-size 2
+
+# Use this for llama.cpp server
 model = ChatOpenAI(
     model=mdl,
     temperature=0.5,
@@ -115,6 +127,29 @@ model = ChatOpenAI(
     # min_p=0,
     api_key=SecretStr('not-a-real-key'),
 )
+'''
+
+# Use this for vllm server
+model = ChatOpenAI(
+    model=mdl,
+    temperature=0.5,
+    max_completion_tokens=4096,
+    streaming=True,
+    # reasoning=False,
+    base_url='http://localhost:8000/v1',
+    extra_body={"top_k": 20,
+        # "chat_template_kwargs": {
+        #         "enable_thinking": True,
+        #         "reasoning_effort": "medium"
+        # }
+    },
+    top_p=0.95,
+        # presence_penalty=0,
+        # min_p=0,
+        api_key=SecretStr('not-a-real-key'),
+    )
+'''
+
 '''
 model = ChatOllama(
     model=mdl,
@@ -182,7 +217,7 @@ Du kannst mehrere Argumente pro Tool-Aufruf verwenden.
 Verwende NIEMALS den gleichen Tool-Aufruf mit identischen Parametern parallel, da das Resultat sich nicht unterscheiden wird.
 Zu Informationen zu Modulen, Modulhandbüchern (MHBs) und Klausuren verwende auch die dazu geeigneten Tools.
 Du darfst NUR Informationen aus den Tools verwenden und niemals Informationen aus deinem Training. Wenn du keine Antwort findest, teile das in deiner Antwort mit.
-Heute ist der {date}.
+Heute ist {weekday}, der {date}.
 
 Regeln:
     - Verwende das Suchwerkzeug search_intranet, um Informationen zu finden
@@ -257,7 +292,8 @@ def get_system_prompt() -> str:
     '''Get the system prompt with the current date'''
 
     date = datetime.now(ZoneInfo("Europe/Berlin")).strftime("%d.%m.%Y")
-    return system_prompt.format(date=date)
+    weekday = WEEKDAYS[datetime.now(ZoneInfo("Europe/Berlin")).strftime("%A")]
+    return system_prompt.format(weekday=weekday, date=date)
 
 
 async def llm_call(state: dict):
